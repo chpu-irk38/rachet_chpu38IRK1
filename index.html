@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ЧПУ Иркутск — Калькулятор заказов</title>
+<style>
+  :root {
+    --bg: #0a0a0c;
+    --card: #121215;
+    --inner: #0d0d10;
+    --hover: #19191e;
+    --border: rgba(255, 255, 255, 0.09);
+    --border-active: rgba(255, 255, 255, 0.28);
+    --text: #f4f4f6;
+    --muted: #8b8b96;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 36px 18px 70px;
+    background-image: radial-gradient(circle at 50% -15%, rgba(255,255,255,0.06) 0%, transparent 55%);
+  }
+  .wrap { max-width: 1060px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 30px; flex-wrap: wrap; }
+  .tag { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; display: flex; align-items: center; gap: 10px; }
+  .tag::before { content: ""; width: 24px; height: 1px; background: var(--border-active); }
+  h1 { font-size: clamp(26px, 4vw, 38px); font-weight: 600; letter-spacing: -0.02em; }
+  h1 em { font-family: Georgia, serif; font-style: italic; font-weight: 400; color: #e2e2e8; }
+  .sub { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
+
+  .grid { display: grid; grid-template-columns: 1.25fr 0.9fr; gap: 18px; align-items: start; }
+  @media (max-width: 840px) { .grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 22px; padding: 26px;
+  }
+  .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .card-title { font-size: 18px; font-weight: 600; }
+  .pill { background: #1a1a20; border: 1px solid var(--border); font-size: 11px; padding: 4px 11px; border-radius: 999px; color: #cfcfe0; }
+  .card-desc { font-size: 13px; color: var(--muted); margin-bottom: 22px; }
+
+  .field { margin-bottom: 16px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 520px) { .row2 { grid-template-columns: 1fr; } }
+  .lbl { display: block; font-size: 12px; color: var(--muted); margin-bottom: 7px; }
+
+  .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--inner); border: 1px solid var(--border); border-radius: 999px; padding: 4px; gap: 4px; }
+  .seg label {
+    display: block; text-align: center; color: var(--muted); padding: 9px; border-radius: 999px;
+    font-size: 13px; font-weight: 500; cursor: pointer; transition: 0.2s; user-select: none;
+  }
+  .seg input[type="radio"] { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label:has(input:checked) { background: #26262f; color: var(--text); }
+
+  .dd { position: relative; user-select: none; }
+  .dd-head {
+    width: 100%; background: var(--inner); border: 1px solid var(--border); color: var(--text);
+    padding: 11px 14px; border-radius: 16px; font-size: 13.5px; display: flex; justify-content: space-between;
+    align-items: center; cursor: pointer; transition: 0.2s;
+  }
+  .dd:hover .dd-head, .dd.open .dd-head {
+    border-color: var(--border-active); background: #131318;
+  }
+  .dd-arrow { width: 14px; height: 14px; stroke: var(--muted); transition: transform 0.2s; flex-shrink: 0; }
+  .dd.open .dd-arrow { transform: rotate(180deg); stroke: var(--text); }
+  .dd-list {
+    position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: #16161c;
+    border: 1px solid var(--border-active); border-radius: 18px; padding: 6px; z-index: 999;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.85); display: none;
+  }
+  .dd.open .dd-list { display: block; }
+  .dd-item {
+    display: block; padding: 9px 12px; border-radius: 12px; font-size: 13px; color: #d0d0da;
+    cursor: pointer; transition: 0.15s;
+  }
+  .dd-item input[type="radio"] { position: absolute; opacity: 0; pointer-events: none; }
+  .dd-item:hover { background: #22222b; color: #fff; }
+  .dd-item:has(input:checked) { background: #2a2a35; color: #fff; font-weight: 500; }
+
+  .num-box {
+    display: flex; align-items: center; background: var(--inner); border: 1px solid var(--border);
+    border-radius: 16px; overflow: hidden; transition: 0.2s;
+  }
+  .num-box:focus-within { border-color: var(--border-active); }
+  .num-box input {
+    width: 100%; background: transparent; border: none; color: var(--text); padding: 11px 12px;
+    font-size: 14px; outline: none; -moz-appearance: textfield;
+  }
+  .num-box input::-webkit-outer-spin-button,
+  .num-box input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .num-btns { display: flex; flex-direction: column; border-left: 1px solid var(--border); }
+  .num-btns button {
+    background: transparent; border: none; color: var(--muted); width: 30px; height: 21px;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 10px;
+  }
+  .num-btns button:first-child { border-bottom: 1px solid var(--border); }
+  .num-btns button:hover { background: #1c1c23; color: #fff; }
+
+  .checks { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border); }
+  .chk-wrap {
+    background: var(--inner); border: 1px solid var(--border); border-radius: 16px; padding: 11px 14px;
+  }
+  .chk-wrap:hover { border-color: var(--border-active); }
+  .chk-label { display: flex; justify-content: space-between; align-items: center; cursor: pointer; width: 100%; user-select: none; }
+  .chk-l { display: flex; align-items: center; gap: 11px; }
+  .chk-label input[type="checkbox"] { position: absolute; opacity: 0; pointer-events: none; }
+  .box {
+    width: 18px; height: 18px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.24);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .chk-label input[type="checkbox"]:checked + .box { background: #fff; border-color: #fff; }
+  .chk-label input[type="checkbox"]:checked + .box::after { content: "✓"; color: #0b0b0d; font-size: 12px; font-weight: 700; }
+  .chk-t { font-size: 13px; font-weight: 500; color: var(--text); }
+  .chk-s { font-size: 11px; color: var(--muted); }
+  .chk-p { font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+  .asm-sizes {
+    display: none; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);
+  }
+  .chk-wrap:has(#inAsm:checked) .asm-sizes { display: grid; }
+  @media (max-width: 520px) { .chk-wrap:has(#inAsm:checked) .asm-sizes { grid-template-columns: 1fr; } }
+  .size-opt {
+    background: #141418; border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px;
+    text-align: left; cursor: pointer; color: var(--text); display: block; transition: 0.15s;
+  }
+  .size-opt:hover { border-color: var(--border-active); }
+  .size-opt input[type="radio"] { position: absolute; opacity: 0; pointer-events: none; }
+  .size-opt:has(input:checked) { background: #22222b; border-color: #fff; }
+  .size-name { font-size: 12px; font-weight: 600; display: block; }
+  .size-desc { font-size: 10.5px; color: var(--muted); display: block; margin-top: 2px; }
+  .size-price { font-size: 11.5px; color: #fff; font-weight: 500; display: block; margin-top: 4px; }
+
+  .sum-list { list-style: none; display: flex; flex-direction: column; gap: 11px; margin-bottom: 20px; }
+  .sum-list li { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); gap: 10px; }
+  .sum-list li strong { color: var(--text); font-weight: 500; white-space: nowrap; }
+
+  .total-card {
+    background: var(--inner); border: 1px solid var(--border); border-radius: 16px; padding: 18px; margin-bottom: 16px;
+  }
+  .total-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  .total-val { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; }
+  .total-sub { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); padding-top: 10px; border-top: 1px solid var(--border); }
+
+  .warn {
+    display: none; font-size: 12px; color: #facc15; background: rgba(250,204,21,0.08);
+    border: 1px solid rgba(250,204,21,0.2); padding: 9px 13px; border-radius: 12px; margin-bottom: 14px;
+  }
+
+  .btn-white {
+    width: 100%; background: #fff; color: #0b0b0d; border: none; padding: 14px; border-radius: 999px;
+    font-size: 13.5px; font-weight: 600; cursor: pointer;
+  }
+  .btn-white:hover { opacity: 0.9; }
+  .btn-dark {
+    width: 100%; background: #19191f; color: var(--text); border: 1px solid var(--border); padding: 12px;
+    border-radius: 999px; font-size: 13px; cursor: pointer; margin-top: 8px;
+  }
+  .btn-dark:hover { background: #212129; }
+
+  details.settings-box { margin-top: 18px; }
+  details.settings-box > summary {
+    list-style: none; background: var(--card); color: var(--text); border: 1px solid var(--border);
+    padding: 13px 20px; border-radius: 999px; font-size: 13.5px; font-weight: 500;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+  }
+  details.settings-box > summary::-webkit-details-marker { display: none; }
+  details.settings-box > summary:hover, details.settings-box[open] > summary { background: var(--hover); border-color: var(--border-active); }
+  details.settings-box .card { margin-top: 14px; }
+
+  .set-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(225px, 1fr)); gap: 14px; }
+  .set-box { background: var(--inner); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
+  .set-box h4 { font-size: 13px; margin-bottom: 12px; color: #e2e2ea; }
+  .s-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 9px; font-size: 12px; color: var(--muted); }
+  .s-row input {
+    width: 88px; background: #141418; border: 1px solid var(--border); color: var(--text);
+    padding: 6px 9px; border-radius: 9px; font-size: 12.5px; text-align: right; outline: none;
+    -moz-appearance: textfield;
+  }
+  .s-row input::-webkit-outer-spin-button,
+  .s-row input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+  .toast {
+    position: fixed; bottom: 20px; right: 20px; background: #fff; color: #0b0b0d; padding: 11px 18px;
+    border-radius: 999px; font-size: 12.5px; font-weight: 600; opacity: 0; transform: translateY(10px);
+    pointer-events: none; transition: 0.25s; z-index: 1000;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="tag">01 • ЧПУ ИРКУТСК</div>
+      <h1>Калькулятор <em>заказов</em></h1>
+      <p class="sub">Расчёт резки, гравировки, материала, сборки и вашей комиссии за 10 секунд.</p>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Параметры расчёта</div>
+        <span class="pill">Онлайн-смета</span>
+      </div>
+      <div class="card-desc">Выберите тип обработки, материал и нужные опции.</div>
+
+      <div class="field">
+        <span class="lbl">Тип услуги</span>
+        <div class="seg">
+          <label><input type="radio" name="srvType" value="milling" checked>Фрезеровка (резка)</label>
+          <label><input type="radio" name="srvType" value="engraving">Гравировка</label>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <span class="lbl">Материал</span>
+          <div class="dd" id="ddMat">
+            <div class="dd-head" id="ddMatHead">
+              <span id="ddMatText">Фанера</span>
+              <svg class="dd-arrow" viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+            </div>
+            <div class="dd-list">
+              <label class="dd-item"><input type="radio" name="matVal" value="plywood" checked>Фанера</label>
+              <label class="dd-item"><input type="radio" name="matVal" value="pnd">ПНД (пластик)</label>
+              <label class="dd-item"><input type="radio" name="matVal" value="mdf">МДФ / Дерево</label>
+              <label class="dd-item"><input type="radio" name="matVal" value="acrylic">Акрил / Оргстекло</label>
+              <label class="dd-item"><input type="radio" name="matVal" value="composite">Композит</label>
+              <label class="dd-item"><input type="radio" name="matVal" value="aluminum">Алюминий / Металл</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="lbl">Чей материал</span>
+          <div class="dd" id="ddOwner">
+            <div class="dd-head" id="ddOwnerHead">
+              <span id="ddOwnerText">Наш материал</span>
+              <svg class="dd-arrow" viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+            </div>
+            <div class="dd-list">
+              <label class="dd-item"><input type="radio" name="ownerVal" value="ours" checked>Наш материал</label>
+              <label class="dd-item"><input type="radio" name="ownerVal" value="client">Материал клиента</label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label class="lbl" id="lenLbl" for="inLen">Длина реза (пог. м)</label>
+          <div class="num-box">
+            <input type="number" id="inLen" value="10" min="0" step="0.5">
+            <div class="num-btns">
+              <button type="button" id="btnLenUp">▲</button>
+              <button type="button" id="btnLenDn">▼</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="field" id="areaWrap">
+          <label class="lbl" for="inArea">Площадь материала (м²)</label>
+          <div class="num-box">
+            <input type="number" id="inArea" value="1.5" min="0" step="0.1">
+            <div class="num-btns">
+              <button type="button" id="btnAreaUp">▲</button>
+              <button type="button" id="btnAreaDn">▼</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="checks">
+        <div class="chk-wrap">
+          <label class="chk-label" for="inDraw">
+            <div class="chk-l">
+              <input type="checkbox" id="inDraw">
+              <span class="box"></span>
+              <div>
+                <div class="chk-t">Разработка чертежа</div>
+                <div class="chk-s">Нажмите, если у клиента нет готового макета</div>
+              </div>
+            </div>
+            <span class="chk-p" id="lblDraw">+1 000 ₽</span>
+          </label>
+        </div>
+
+        <div class="chk-wrap">
+          <label class="chk-label" for="inAsm">
+            <div class="chk-l">
+              <input type="checkbox" id="inAsm">
+              <span class="box"></span>
+              <div>
+                <div class="chk-t">Нужна сборка изделия</div>
+                <div class="chk-s">Выберите объём сборки (табличка, стол или сани)</div>
+              </div>
+            </div>
+            <span class="chk-p" id="lblAsm">Выкл</span>
+          </label>
+
+          <div class="asm-sizes" id="asmSizes">
+            <label class="size-opt">
+              <input type="radio" name="asmSize" value="small" checked>
+              <span class="size-name">Маленький</span>
+              <span class="size-desc">Табличка, короб, 2–3 детали</span>
+              <span class="size-price" id="p_asm_small">+500 ₽</span>
+            </label>
+            <label class="size-opt">
+              <input type="radio" name="asmSize" value="medium">
+              <span class="size-name">Средний</span>
+              <span class="size-desc">Стол, мебель, каркас</span>
+              <span class="size-price" id="p_asm_medium">+1 500 ₽</span>
+            </label>
+            <label class="size-opt">
+              <input type="radio" name="asmSize" value="large">
+              <span class="size-name">Большой</span>
+              <span class="size-desc">Сани-волокуши, крупная конструкция</span>
+              <span class="size-price" id="p_asm_large">+3 500 ₽</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="row2">
+          <div class="chk-wrap">
+            <label class="chk-label" for="inProd">
+              <div class="chk-l">
+                <input type="checkbox" id="inProd" checked>
+                <span class="box"></span>
+                <div>
+                  <div class="chk-t">Наценка цеха</div>
+                  <div class="chk-s">Производитель</div>
+                </div>
+              </div>
+              <span class="chk-p" id="lblProd">+0%</span>
+            </label>
+          </div>
+
+          <div class="chk-wrap">
+            <label class="chk-label" for="inMgr">
+              <div class="chk-l">
+                <input type="checkbox" id="inMgr" checked>
+                <span class="box"></span>
+                <div>
+                  <div class="chk-t">Наценка менеджера</div>
+                  <div class="chk-s">Твоя комиссия</div>
+                </div>
+              </div>
+              <span class="chk-p" id="lblMgr">+10%</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Итоговая смета</div>
+        <span class="pill">Готово</span>
+      </div>
+      <div class="card-desc">Детализация стоимости для ответа клиенту.</div>
+
+      <ul class="sum-list">
+        <li><span id="sWorkN">Фрезеровка (10 м)</span><strong id="sWorkV">1 200 ₽</strong></li>
+        <li><span id="sMatN">Материал: Фанера (1.5 м²)</span><strong id="sMatV">2 100 ₽</strong></li>
+        <li><span>Разработка чертежа</span><strong id="sDrawV">0 ₽</strong></li>
+        <li><span id="sAsmN">Сборка изделия</span><strong id="sAsmV">0 ₽</strong></li>
+        <li><span>Наценка производителя</span><strong id="sProdV">0 ₽</strong></li>
+        <li><span>Наценка менеджера</span><strong id="sMgrV">330 ₽</strong></li>
+      </ul>
+
+      <div class="warn" id="minWarn">Применена минималка цеха (<span id="minVal">1 500</span> ₽)</div>
+
+      <div class="total-card">
+        <div class="total-row">
+          <span style="font-size:13px;color:var(--muted);">Цена для клиента</span>
+          <span class="total-val" id="totClient">3 630 ₽</span>
+        </div>
+        <div class="total-sub">
+          <span>В цех Максиму: <strong id="totShop" style="color:#d4d4dc;">3 300 ₽</strong></span>
+          <span>Твой доход: <strong id="totMe" style="color:#fff;">330 ₽</strong></span>
+        </div>
+      </div>
+
+      <button type="button" class="btn-white" id="btnCopy">Скопировать расчёт для клиента →</button>
+      <button type="button" class="btn-dark" id="btnReset">Сбросить параметры</button>
+    </div>
+  </div>
+
+  <details class="settings-box">
+    <summary>⚙ Настройки тарифов (нажмите, чтобы открыть)</summary>
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Настройки тарифов</div>
+        <span class="pill">Автосохранение</span>
+      </div>
+      <div class="card-desc">Измените цифры под актуальный прайс Максима — всё сохраняется автоматически.</div>
+
+      <div class="set-grid">
+        <div class="set-box">
+          <h4>Фрезеровка (₽ / пог. м)</h4>
+          <div class="s-row"><span>Фанера</span><input type="number" id="c_plywood" value="120"></div>
+          <div class="s-row"><span>ПНД</span><input type="number" id="c_pnd" value="150"></div>
+          <div class="s-row"><span>МДФ / Дерево</span><input type="number" id="c_mdf" value="130"></div>
+          <div class="s-row"><span>Акрил</span><input type="number" id="c_acrylic" value="160"></div>
+          <div class="s-row"><span>Композит</span><input type="number" id="c_composite" value="180"></div>
+          <div class="s-row"><span>Алюминий</span><input type="number" id="c_aluminum" value="350"></div>
+        </div>
+
+        <div class="set-box">
+          <h4>Материал (₽ / м²)</h4>
+          <div class="s-row"><span>Фанера</span><input type="number" id="m_plywood" value="1400"></div>
+          <div class="s-row"><span>ПНД</span><input type="number" id="m_pnd" value="2600"></div>
+          <div class="s-row"><span>МДФ / Дерево</span><input type="number" id="m_mdf" value="1600"></div>
+          <div class="s-row"><span>Акрил</span><input type="number" id="m_acrylic" value="3200"></div>
+          <div class="s-row"><span>Композит</span><input type="number" id="m_composite" value="2900"></div>
+          <div class="s-row"><span>Алюминий</span><input type="number" id="m_aluminum" value="5500"></div>
+        </div>
+
+        <div class="set-box">
+          <h4>Сборка по объёму (₽)</h4>
+          <div class="s-row"><span>Маленький (табличка)</span><input type="number" id="a_small" value="500"></div>
+          <div class="s-row"><span>Средний (стол, каркас)</span><input type="number" id="a_medium" value="1500"></div>
+          <div class="s-row"><span>Большой (сани ПНД)</span><input type="number" id="a_large" value="3500"></div>
+          <h4 style="margin-top:14px;">Услуги и наценки</h4>
+          <div class="s-row"><span>Гравировка (₽ / пог. м)</span><input type="number" id="o_engrave" value="90"></div>
+          <div class="s-row"><span>Разработка чертежа (₽)</span><input type="number" id="o_draw" value="1000"></div>
+          <div class="s-row"><span>Мин. заказ (₽)</span><input type="number" id="o_min" value="1500"></div>
+          <div class="s-row"><span>Наценка цеха (%)</span><input type="number" id="o_prod" value="0"></div>
+          <div class="s-row"><span>Наценка менеджера (%)</span><input type="number" id="o_mgr" value="10"></div>
+          <button type="button" class="btn-dark" style="margin-top:10px;" id="btnResetTariffs">Сбросить тарифы</button>
+        </div>
+      </div>
+    </div>
+  </details>
+</div>
+
+<div class="toast" id="toast">Скопировано</div>
+
+<script>
+(function() {
+  var MAT_NAMES = {
+    plywood: "Фанера",
+    pnd: "ПНД (пластик)",
+    mdf: "МДФ / Дерево",
+    acrylic: "Акрил / Оргстекло",
+    composite: "Композит",
+    aluminum: "Алюминий / Металл"
+  };
+
+  var ASM_NAMES = {
+    small: "маленький объём",
+    medium: "средний объём",
+    large: "большой объём"
+  };
+
+  var ALL_IDS = [
+    "c_plywood","c_pnd","c_mdf","c_acrylic","c_composite","c_aluminum",
+    "m_plywood","m_pnd","m_mdf","m_acrylic","m_composite","m_aluminum",
+    "a_small","a_medium","a_large","o_engrave","o_draw","o_min","o_prod","o_mgr"
+  ];
+
+  var DEF_VALS = {
+    c_plywood: 120, c_pnd: 150, c_mdf: 130, c_acrylic: 160, c_composite: 180, c_aluminum: 350,
+    m_plywood: 1400, m_pnd: 2600, m_mdf: 1600, m_acrylic: 3200, m_composite: 2900, m_aluminum: 5500,
+    a_small: 500, a_medium: 1500, a_large: 3500,
+    o_engrave: 90, o_draw: 1000, o_min: 1500, o_prod: 0, o_mgr: 10
+  };
+
+  function fmtRub(n) {
+    var s = Math.round(n).toString();
+    var out = "";
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 === 0) out += " ";
+      out += s[i];
+    }
+    return out + " ₽";
+  }
+
+  function showToast(msg) {
+    var t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(function() { t.classList.remove("show"); }, 2200);
+  }
+
+  function getRadioVal(name, fallback) {
+    var list = document.getElementsByName(name);
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].checked) return list[i].value;
+    }
+    return fallback;
+  }
+
+  function loadSaved() {
+    try {
+      var raw = localStorage.getItem("chpu_irk_v13");
+      if (!raw) return;
+      var data = JSON.parse(raw);
+      for (var i = 0; i < ALL_IDS.length; i++) {
+        var id = ALL_IDS[i];
+        if (typeof data[id] === "number" && !isNaN(data[id])) {
+          document.getElementById(id).value = data[id];
+        }
+      }
+    } catch (e) {}
+  }
+
+  function saveCurrent() {
+    try {
+      var data = {};
+      for (var i = 0; i < ALL_IDS.length; i++) {
+        var id = ALL_IDS[i];
+        data[id] = Number(document.getElementById(id).value) || 0;
+      }
+      localStorage.setItem("chpu_irk_v13", JSON.stringify(data));
+    } catch (e) {}
+  }
+
+  function recalc() {
+    saveCurrent();
+
+    var srv = getRadioVal("srvType", "milling");
+    document.getElementById("lenLbl").textContent = srv === "milling" ? "Длина реза (пог. м)" : "Длина гравировки (пог. м)";
+
+    var mat = getRadioVal("matVal", "plywood");
+    var owner = getRadioVal("ownerVal", "ours");
+    document.getElementById("ddMatText").textContent = MAT_NAMES[mat] || "Фанера";
+    document.getElementById("ddOwnerText").textContent = owner === "ours" ? "Наш материал" : "Материал клиента";
+
+    var len = Number(document.getElementById("inLen").value) || 0;
+    if (len < 0) len = 0;
+
+    var areaInp = document.getElementById("inArea");
+    var areaWrap = document.getElementById("areaWrap");
+    areaWrap.style.opacity = owner === "ours" ? "1" : "0.4";
+    areaInp.disabled = owner !== "ours";
+
+    var area = owner === "ours" ? (Number(areaInp.value) || 0) : 0;
+    if (area < 0) area = 0;
+
+    var hasDraw = document.getElementById("inDraw").checked;
+    var hasAsm = document.getElementById("inAsm").checked;
+    var hasProd = document.getElementById("inProd").checked;
+    var hasMgr = document.getElementById("inMgr").checked;
+    var asmSize = getRadioVal("asmSize", "small");
+
+    var rateCut = Number(document.getElementById("c_" + mat).value) || 0;
+    var rateMat = Number(document.getElementById("m_" + mat).value) || 0;
+    var rateEng = Number(document.getElementById("o_engrave").value) || 0;
+    var drawFee = Number(document.getElementById("o_draw").value) || 0;
+    var minOrder = Number(document.getElementById("o_min").value) || 0;
+    var prodPct = Number(document.getElementById("o_prod").value) || 0;
+    var mgrPct = Number(document.getElementById("o_mgr").value) || 0;
+
+    var asmSmall = Number(document.getElementById("a_small").value) || 0;
+    var asmMed = Number(document.getElementById("a_medium").value) || 0;
+    var asmLarge = Number(document.getElementById("a_large").value) || 0;
+    var asmFee = asmSize === "small" ? asmSmall : (asmSize === "medium" ? asmMed : asmLarge);
+
+    document.getElementById("lblDraw").textContent = "+" + fmtRub(drawFee);
+    document.getElementById("lblAsm").textContent = hasAsm ? ("+" + fmtRub(asmFee)) : "Выкл";
+    document.getElementById("p_asm_small").textContent = "+" + fmtRub(asmSmall);
+    document.getElementById("p_asm_medium").textContent = "+" + fmtRub(asmMed);
+    document.getElementById("p_asm_large").textContent = "+" + fmtRub(asmLarge);
+    document.getElementById("lblProd").textContent = "+" + prodPct + "%";
+    document.getElementById("lblMgr").textContent = "+" + mgrPct + "%";
+
+    var work = len * (srv === "milling" ? rateCut : rateEng);
+    var matCost = owner === "ours" ? area * rateMat : 0;
+    var drawCost = hasDraw ? drawFee : 0;
+    var asmCost = hasAsm ? asmFee : 0;
+
+    var base = work + matCost + drawCost + asmCost;
+    var prodAdd = hasProd ? Math.round(base * (prodPct / 100)) : 0;
+    var shop = base + prodAdd;
+
+    var warn = document.getElementById("minWarn");
+    if (shop > 0 && shop < minOrder) {
+      shop = minOrder;
+      document.getElementById("minVal").textContent = fmtRub(minOrder).replace(" ₽", "");
+      warn.style.display = "block";
+    } else {
+      warn.style.display = "none";
+    }
+
+    var me = hasMgr ? Math.round(shop * (mgrPct / 100)) : 0;
+    var client = shop + me;
+
+    document.getElementById("sWorkN").textContent = (srv === "milling" ? "Фрезеровка" : "Гравировка") + " (" + len + " м)";
+    document.getElementById("sWorkV").textContent = fmtRub(work);
+    document.getElementById("sMatN").textContent = owner === "ours" ? ("Материал: " + MAT_NAMES[mat] + " (" + area + " м²)") : "Материал клиента";
+    document.getElementById("sMatV").textContent = fmtRub(matCost);
+    document.getElementById("sDrawV").textContent = fmtRub(drawCost);
+    document.getElementById("sAsmN").textContent = hasAsm ? ("Сборка (" + ASM_NAMES[asmSize] + ")") : "Сборка изделия";
+    document.getElementById("sAsmV").textContent = fmtRub(asmCost);
+    document.getElementById("sProdV").textContent = fmtRub(prodAdd);
+    document.getElementById("sMgrV").textContent = fmtRub(me);
+
+    document.getElementById("totClient").textContent = fmtRub(client);
+    document.getElementById("totShop").textContent = fmtRub(shop);
+    document.getElementById("totMe").textContent = fmtRub(me);
+  }
+
+  document.getElementById("ddMatHead").addEventListener("click", function(e) {
+    e.stopPropagation();
+    document.getElementById("ddOwner").classList.remove("open");
+    document.getElementById("ddMat").classList.toggle("open");
+  });
+
+  document.getElementById("ddOwnerHead").addEventListener("click", function(e) {
+    e.stopPropagation();
+    document.getElementById("ddMat").classList.remove("open");
+    document.getElementById("ddOwner").classList.toggle("open");
+  });
+
+  var matRadios = document.getElementsByName("matVal");
+  for (var i = 0; i < matRadios.length; i++) {
+    matRadios[i].addEventListener("change", function() {
+      document.getElementById("ddMat").classList.remove("open");
+      recalc();
+    });
+  }
+
+  var ownerRadios = document.getElementsByName("ownerVal");
+  for (var j = 0; j < ownerRadios.length; j++) {
+    ownerRadios[j].addEventListener("change", function() {
+      document.getElementById("ddOwner").classList.remove("open");
+      recalc();
+    });
+  }
+
+  document.addEventListener("click", function(e) {
+    if (!e.target.closest("#ddMat")) document.getElementById("ddMat").classList.remove("open");
+    if (!e.target.closest("#ddOwner")) document.getElementById("ddOwner").classList.remove("open");
+  });
+
+  document.getElementById("btnLenUp").addEventListener("click", function() {
+    var e = document.getElementById("inLen");
+    e.value = Math.max(0, Math.round(((Number(e.value) || 0) + 1) * 10) / 10);
+    recalc();
+  });
+  document.getElementById("btnLenDn").addEventListener("click", function() {
+    var e = document.getElementById("inLen");
+    e.value = Math.max(0, Math.round(((Number(e.value) || 0) - 1) * 10) / 10);
+    recalc();
+  });
+  document.getElementById("btnAreaUp").addEventListener("click", function() {
+    var e = document.getElementById("inArea");
+    if (!e.disabled) {
+      e.value = Math.max(0, Math.round(((Number(e.value) || 0) + 0.5) * 10) / 10);
+      recalc();
+    }
+  });
+  document.getElementById("btnAreaDn").addEventListener("click", function() {
+    var e = document.getElementById("inArea");
+    if (!e.disabled) {
+      e.value = Math.max(0, Math.round(((Number(e.value) || 0) - 0.5) * 10) / 10);
+      recalc();
+    }
+  });
+
+  document.getElementById("btnCopy").addEventListener("click", function() {
+    var srv = getRadioVal("srvType", "milling");
+    var mat = getRadioVal("matVal", "plywood");
+    var owner = getRadioVal("ownerVal", "ours");
+    var srvText = srv === "milling" ? "Фрезеровка" : "Гравировка";
+    var len = document.getElementById("inLen").value;
+    var ownText = owner === "ours" ? "наш материал" : "материал клиента";
+    var drawText = document.getElementById("inDraw").checked ? "с разработкой чертежа" : "по готовому чертежу";
+    var asmText = document.getElementById("inAsm").checked ? ("\n• Сборка изделия: включена (" + ASM_NAMES[getRadioVal("asmSize", "small")] + ")") : "";
+    var tot = document.getElementById("totClient").textContent;
+
+    var txt = "Предварительный расчёт (ЧПУ Иркутск):\n• Услуга: " + srvText + " (" + len + " м)\n• Материал: " + MAT_NAMES[mat] + " (" + ownText + ")\n• Макет: " + drawText + asmText + "\nИтого ориентировочно: " + tot;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function() { showToast("Расчёт скопирован"); });
+    } else {
+      var ta = document.createElement("textarea");
+      ta.value = txt;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      showToast("Расчёт скопирован");
+    }
+  });
+
+  document.getElementById("btnReset").addEventListener("click", function() {
+    document.getElementsByName("srvType")[0].checked = true;
+    document.getElementsByName("matVal")[0].checked = true;
+    document.getElementsByName("ownerVal")[0].checked = true;
+    document.getElementById("inLen").value = 10;
+    document.getElementById("inArea").value = 1.5;
+    document.getElementById("inDraw").checked = false;
+    document.getElementById("inAsm").checked = false;
+    document.getElementById("inProd").checked = true;
+    document.getElementById("inMgr").checked = true;
+    recalc();
+    showToast("Сброшено");
+  });
+
+  document.getElementById("btnResetTariffs").addEventListener("click", function() {
+    for (var i = 0; i < ALL_IDS.length; i++) {
+      var id = ALL_IDS[i];
+      document.getElementById(id).value = DEF_VALS[id];
+    }
+    saveCurrent();
+    recalc();
+    showToast("Тарифы сброшены");
+  });
+
+  document.addEventListener("input", recalc);
+  document.addEventListener("change", recalc);
+
+  loadSaved();
+  recalc();
+})();
+</script>
+</body>
+</html>
